@@ -1,0 +1,6 @@
+L2M/
+__pycache__/
+*.pyc
+.venv/
+.env
+l2m.db
