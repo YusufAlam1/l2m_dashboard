@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NBA L2M Report Analysis</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="dashboard">
+
+    <!-- Header -->
+    <header>
+        <div>
+            <h1>NBA <span>Last Two Minute</span> Report Analysis</h1>
+        </div>
+        <div class="meta-bar" id="meta-bar"></div>
+    </header>
+
+    <!-- Filters -->
+    <div class="filters" id="filters">
+        <label>Season
+            <select id="f-season"><option value="">All Seasons</option></select>
+        </label>
+        <label>Stage
+            <select id="f-playoff">
+                <option value="">All</option>
+                <option value="FALSE">Regular Season</option>
+                <option value="TRUE">Playoffs</option>
+            </select>
+        </label>
+        <label>Team
+            <select id="f-team"><option value="">All Teams</option></select>
+        </label>
+        <label>Call Category
+            <select id="f-call"><option value="">All Calls</option></select>
+        </label>
+        <label>Min Sample
+            <input type="number" id="f-min-sample" value="20" min="1" max="1000" step="1">
+        </label>
+        <button class="btn-reset" onclick="resetFilters()">Reset</button>
+    </div>
+
+    <!-- Summary cards -->
+    <div class="summary-row" id="summary-cards"></div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-calls">Call Types</button>
+        <button class="tab-btn" data-tab="tab-trends">Season Trends</button>
+        <button class="tab-btn" data-tab="tab-teams">Team Errors</button>
+        <button class="tab-btn" data-tab="tab-recent">Recent Games</button>
+        <button class="tab-btn" data-tab="tab-players">Players</button>
+    </div>
+
+    <!-- Tab: Call Types -->
+    <div class="tab-panel active" id="tab-calls">
+        <div class="table-wrap">
+            <table class="data-table" id="calls-table">
+                <thead>
+                    <tr>
+                        <th data-col="call">Call <span class="sort-arrow">▲</span></th>
+                        <th data-col="type">Type <span class="sort-arrow">▲</span></th>
+                        <th data-col="CC" class="num">CC <span class="sort-arrow">▲</span></th>
+                        <th data-col="IC" class="num">IC <span class="sort-arrow">▲</span></th>
+                        <th data-col="INC" class="num">INC <span class="sort-arrow">▲</span></th>
+                        <th data-col="accuracy" class="num">Accuracy % <span class="sort-arrow">▲</span></th>
+                        <th data-col="recognition" class="num">Recognition % <span class="sort-arrow">▲</span></th>
+                    </tr>
+                </thead>
+                <tbody id="calls-body">
+                    <tr><td colspan="7"><div class="spinner">Loading…</div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Tab: Season Trends -->
+    <div class="tab-panel" id="tab-trends">
+        <div class="chart-grid">
+            <div class="chart-card">
+                <h3>Accuracy & Recognition by Season</h3>
+                <canvas id="chart-trends"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>Decision Volume by Season</h3>
+                <canvas id="chart-volume"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab: Team Errors -->
+    <div class="tab-panel" id="tab-teams">
+        <div class="chart-card" style="margin-bottom:16px">
+            <h3>Net Error Balance by Team</h3>
+            <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">
+                Positive = team benefited from more errors than were committed against them.
+                Negative = team was hurt by more errors than they benefited from.
+            </p>
+            <canvas id="chart-teams" style="max-height:480px"></canvas>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table" id="teams-table">
+                <thead>
+                    <tr>
+                        <th data-col="team">Team <span class="sort-arrow">▲</span></th>
+                        <th data-col="CC" class="num">CC <span class="sort-arrow">▲</span></th>
+                        <th data-col="IC_against" class="num">IC Against <span class="sort-arrow">▲</span></th>
+                        <th data-col="INC_against" class="num">INC Against <span class="sort-arrow">▲</span></th>
+                        <th data-col="IC_favor" class="num">IC Favor <span class="sort-arrow">▲</span></th>
+                        <th data-col="INC_favor" class="num">INC Favor <span class="sort-arrow">▲</span></th>
+                        <th data-col="net_error_balance" class="num">Net Balance <span class="sort-arrow">▲</span></th>
+                    </tr>
+                </thead>
+                <tbody id="teams-body">
+                    <tr><td colspan="7"><div class="spinner">Loading…</div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Tab: Recent Games -->
+    <div class="tab-panel" id="tab-recent">
+        <div class="table-wrap">
+            <table class="data-table" id="recent-table">
+                <thead>
+                    <tr>
+                        <th data-col="date">Date <span class="sort-arrow">▲</span></th>
+                        <th data-col="matchup">Matchup <span class="sort-arrow">▲</span></th>
+                        <th data-col="score">Score <span class="sort-arrow">▲</span></th>
+                        <th data-col="CC" class="num">CC <span class="sort-arrow">▲</span></th>
+                        <th data-col="IC" class="num">IC <span class="sort-arrow">▲</span></th>
+                        <th data-col="INC" class="num">INC <span class="sort-arrow">▲</span></th>
+                        <th data-col="CNC" class="num">CNC <span class="sort-arrow">▲</span></th>
+                        <th data-col="total_calls" class="num">Total <span class="sort-arrow">▲</span></th>
+                    </tr>
+                </thead>
+                <tbody id="recent-body">
+                    <tr><td colspan="8"><div class="spinner">Loading…</div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Tab: Players -->
+    <div class="tab-panel" id="tab-players">
+        <div class="table-wrap">
+            <table class="data-table" id="players-table">
+                <thead>
+                    <tr>
+                        <th data-col="player">Player <span class="sort-arrow">▲</span></th>
+                        <th data-col="team">Team <span class="sort-arrow">▲</span></th>
+                        <th data-col="CC" class="num">CC <span class="sort-arrow">▲</span></th>
+                        <th data-col="IC" class="num">IC <span class="sort-arrow">▲</span></th>
+                        <th data-col="INC" class="num">INC <span class="sort-arrow">▲</span></th>
+                        <th data-col="total_errors" class="num">Total Errors <span class="sort-arrow">▲</span></th>
+                        <th data-col="total_calls" class="num">Total Calls <span class="sort-arrow">▲</span></th>
+                    </tr>
+                </thead>
+                <tbody id="players-body">
+                    <tr><td colspan="7"><div class="spinner">Loading…</div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <footer>
+        Data sourced from official.nba.com L2M reports &middot;
+        Updated daily via automated pipeline
+    </footer>
+</div>
+
+<script>
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+let meta = null;
+let callsData = [];
+let chartTrends = null;
+let chartVolume = null;
+let chartTeams  = null;
+let sortState   = {};
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function qs(sel) { return document.querySelector(sel); }
+function qsa(sel) { return document.querySelectorAll(sel); }
+
+function getFilters() {
+    return {
+        season:     qs('#f-season').value,
+        playoff:    qs('#f-playoff').value,
+        team:       qs('#f-team').value,
+        call:       qs('#f-call').value,
+        min_sample: qs('#f-min-sample').value || '20',
+    };
+}
+
+function filterParams() {
+    const f = getFilters();
+    const p = new URLSearchParams();
+    if (f.season)     p.set('season', f.season);
+    if (f.playoff)    p.set('playoff', f.playoff);
+    if (f.team)       p.set('team', f.team);
+    if (f.call)       p.set('call', f.call);
+    if (f.min_sample) p.set('min_sample', f.min_sample);
+    return p.toString();
+}
+
+function resetFilters() {
+    qs('#f-season').value = '';
+    qs('#f-playoff').value = '';
+    qs('#f-team').value = '';
+    qs('#f-call').value = '';
+    qs('#f-min-sample').value = '20';
+    loadAll();
+}
+
+// Green-white-red color interpolation matching the Excel heatmap
+function heatColor(value, min, max) {
+    if (value == null || isNaN(value)) return 'transparent';
+    const t = Math.max(0, Math.min(1, (value - min) / (max - min || 1)));
+
+    // low (red) -> mid (white) -> high (green)
+    const rLow  = [213, 111, 125];  // #d56f7d
+    const rMid  = [255, 255, 255];
+    const rHigh = [130, 193, 179];  // #82c1b3
+
+    let r, g, b;
+    if (t < 0.5) {
+        const s = t / 0.5;
+        r = Math.round(rLow[0] + (rMid[0] - rLow[0]) * s);
+        g = Math.round(rLow[1] + (rMid[1] - rLow[1]) * s);
+        b = Math.round(rLow[2] + (rMid[2] - rLow[2]) * s);
+    } else {
+        const s = (t - 0.5) / 0.5;
+        r = Math.round(rMid[0] + (rHigh[0] - rMid[0]) * s);
+        g = Math.round(rMid[1] + (rHigh[1] - rMid[1]) * s);
+        b = Math.round(rMid[2] + (rHigh[2] - rMid[2]) * s);
+    }
+    return `rgb(${r},${g},${b})`;
+}
+
+function countHeatColor(value, maxVal) {
+    if (!value || !maxVal) return 'transparent';
+    const intensity = Math.min(value / maxVal, 1);
+    const alpha = intensity * 0.25;
+    return `rgba(130, 193, 179, ${alpha})`;
+}
+
+function errorHeatColor(value, maxVal) {
+    if (!value || !maxVal) return 'transparent';
+    const intensity = Math.min(value / maxVal, 1);
+    const alpha = intensity * 0.35;
+    return `rgba(213, 111, 125, ${alpha})`;
+}
+
+function fmt(n) {
+    if (n == null || isNaN(n)) return '—';
+    return Number(n).toLocaleString();
+}
+
+// ---------------------------------------------------------------------------
+// Data fetchers
+// ---------------------------------------------------------------------------
+
+async function fetchJSON(url) {
+    const resp = await fetch(url);
+    return resp.json();
+}
+
+async function loadMeta() {
+    meta = await fetchJSON('/api/meta');
+    // Populate filters
+    const sSel = qs('#f-season');
+    meta.seasons.forEach(s => {
+        const opt = document.createElement('option');
+        const endYear = parseInt(s);
+        opt.value = s;
+        opt.textContent = `${endYear - 1}-${String(endYear).slice(2)}`;
+        sSel.appendChild(opt);
+    });
+    const tSel = qs('#f-team');
+    meta.teams.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t; opt.textContent = t;
+        tSel.appendChild(opt);
+    });
+    const cSel = qs('#f-call');
+    meta.calls.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c; opt.textContent = c;
+        cSel.appendChild(opt);
+    });
+    // Meta bar
+    qs('#meta-bar').innerHTML = `
+        <div>Data through <span class="stat-val">${meta.date_range[1]}</span></div>
+        <div><span class="stat-val">${fmt(meta.total_calls)}</span> total calls</div>
+        <div><span class="stat-val">${fmt(meta.total_games)}</span> games</div>
+    `;
+}
+
+// ---------------------------------------------------------------------------
+// Call Types table
+// ---------------------------------------------------------------------------
+
+async function loadCallTypes() {
+    const params = filterParams();
+    callsData = await fetchJSON('/api/call-types?' + params);
+    renderCallsTable(callsData);
+    updateSummaryCards(callsData);
+}
+
+function renderCallsTable(data) {
+    const tbody = qs('#calls-body');
+    if (!data.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:30px;color:var(--text-muted)">No data matching filters</td></tr>';
+        return;
+    }
+    const accMin  = Math.min(...data.map(d => d.accuracy));
+    const accMax  = Math.max(...data.map(d => d.accuracy));
+    const recMin  = Math.min(...data.map(d => d.recognition));
+    const recMax  = Math.max(...data.map(d => d.recognition));
+    const ccMax   = Math.max(...data.map(d => d.CC));
+    const icMax   = Math.max(...data.map(d => d.IC));
+    const incMax  = Math.max(...data.map(d => d.INC));
+
+    tbody.innerHTML = data.map(row => {
+        const accColor = heatColor(row.accuracy, accMin, accMax);
+        const recColor = heatColor(row.recognition, recMin, recMax);
+        const ccColor  = countHeatColor(row.CC, ccMax);
+        const icColor  = errorHeatColor(row.IC, icMax);
+        const incColor = errorHeatColor(row.INC, incMax);
+        const textColor = '#1a1a1a';
+        return `<tr>
+            <td>${row.call}</td>
+            <td>${row.type}</td>
+            <td class="num" style="background:${ccColor}">${fmt(row.CC)}</td>
+            <td class="num" style="background:${icColor}">${fmt(row.IC)}</td>
+            <td class="num" style="background:${incColor}">${fmt(row.INC)}</td>
+            <td class="heat" style="background:${accColor};color:${textColor}">${row.accuracy?.toFixed(2) ?? '—'}</td>
+            <td class="heat" style="background:${recColor};color:${textColor}">${row.recognition?.toFixed(2) ?? '—'}</td>
+        </tr>`;
+    }).join('');
+}
+
+function updateSummaryCards(data) {
+    if (!data.length) return;
+    const totalCC  = data.reduce((s, d) => s + d.CC, 0);
+    const totalIC  = data.reduce((s, d) => s + d.IC, 0);
+    const totalINC = data.reduce((s, d) => s + d.INC, 0);
+    const overallAcc = totalCC + totalIC > 0
+        ? (100 * totalCC / (totalCC + totalIC)).toFixed(2) : '—';
+    const overallRec = totalCC + totalINC > 0
+        ? (100 * totalCC / (totalCC + totalINC)).toFixed(2) : '—';
+
+    qs('#summary-cards').innerHTML = `
+        <div class="card">
+            <h3>Overall Accuracy</h3>
+            <div class="big-num">${overallAcc}%</div>
+            <div class="sub">CC / (CC + IC)</div>
+        </div>
+        <div class="card">
+            <h3>Overall Recognition</h3>
+            <div class="big-num">${overallRec}%</div>
+            <div class="sub">CC / (CC + INC)</div>
+        </div>
+        <div class="card">
+            <h3>Correct Calls</h3>
+            <div class="big-num">${fmt(totalCC)}</div>
+        </div>
+        <div class="card">
+            <h3>Incorrect Calls</h3>
+            <div class="big-num">${fmt(totalIC)}</div>
+            <div class="sub">Called but wrong</div>
+        </div>
+        <div class="card">
+            <h3>Incorrect No-Calls</h3>
+            <div class="big-num">${fmt(totalINC)}</div>
+            <div class="sub">Missed entirely</div>
+        </div>
+        <div class="card">
+            <h3>Call Types</h3>
+            <div class="big-num">${data.length}</div>
+            <div class="sub">meeting sample threshold</div>
+        </div>
+    `;
+}
+
+// ---------------------------------------------------------------------------
+// Season trends
+// ---------------------------------------------------------------------------
+
+async function loadTrends() {
+    const params = filterParams();
+    const data = await fetchJSON('/api/season-trends?' + params);
+    renderTrendsCharts(data);
+}
+
+function renderTrendsCharts(data) {
+    const labels = data.map(d => {
+        const y = parseInt(d.season);
+        return `${y-1}-${String(y).slice(2)}`;
+    });
+
+    // Accuracy & recognition line chart
+    if (chartTrends) chartTrends.destroy();
+    chartTrends = new Chart(qs('#chart-trends'), {
+        type: 'line',
+        data: {
+            labels,
+            datasets: [
+                {
+                    label: 'Accuracy %',
+                    data: data.map(d => d.accuracy),
+                    borderColor: '#58a6ff',
+                    backgroundColor: 'rgba(88,166,255,0.1)',
+                    fill: true,
+                    tension: 0.3,
+                },
+                {
+                    label: 'Recognition %',
+                    data: data.map(d => d.recognition),
+                    borderColor: '#57ab5a',
+                    backgroundColor: 'rgba(87,171,90,0.1)',
+                    fill: true,
+                    tension: 0.3,
+                },
+            ],
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { labels: { color: '#e6edf3', font: { size: 12 } } },
+            },
+            scales: {
+                x: { ticks: { color: '#8b949e' }, grid: { color: 'rgba(48,54,61,0.5)' } },
+                y: { ticks: { color: '#8b949e' }, grid: { color: 'rgba(48,54,61,0.5)' }, min: 50, max: 100 },
+            },
+        },
+    });
+
+    // Volume stacked bar
+    if (chartVolume) chartVolume.destroy();
+    chartVolume = new Chart(qs('#chart-volume'), {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [
+                { label: 'CC',  data: data.map(d => d.CC),  backgroundColor: '#57ab5a' },
+                { label: 'CNC', data: data.map(d => d.CNC), backgroundColor: '#58a6ff' },
+                { label: 'IC',  data: data.map(d => d.IC),  backgroundColor: '#d29922' },
+                { label: 'INC', data: data.map(d => d.INC), backgroundColor: '#e5534b' },
+            ],
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { labels: { color: '#e6edf3', font: { size: 12 } } },
+            },
+            scales: {
+                x: { stacked: true, ticks: { color: '#8b949e' }, grid: { color: 'rgba(48,54,61,0.5)' } },
+                y: { stacked: true, ticks: { color: '#8b949e' }, grid: { color: 'rgba(48,54,61,0.5)' } },
+            },
+        },
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Team errors
+// ---------------------------------------------------------------------------
+
+async function loadTeams() {
+    const params = filterParams();
+    const data = await fetchJSON('/api/team-errors?' + params);
+    renderTeamsChart(data);
+    renderTeamsTable(data);
+}
+
+function renderTeamsChart(data) {
+    const sorted = [...data].sort((a, b) => a.net_error_balance - b.net_error_balance);
+    if (chartTeams) chartTeams.destroy();
+    chartTeams = new Chart(qs('#chart-teams'), {
+        type: 'bar',
+        data: {
+            labels: sorted.map(d => d.team),
+            datasets: [{
+                label: 'Net Error Balance',
+                data: sorted.map(d => d.net_error_balance),
+                backgroundColor: sorted.map(d =>
+                    d.net_error_balance >= 0 ? 'rgba(87,171,90,0.7)' : 'rgba(229,83,75,0.7)'
+                ),
+                borderColor: sorted.map(d =>
+                    d.net_error_balance >= 0 ? '#57ab5a' : '#e5534b'
+                ),
+                borderWidth: 1,
+            }],
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => `Net balance: ${ctx.raw > 0 ? '+' : ''}${ctx.raw}`,
+                    },
+                },
+            },
+            scales: {
+                x: { ticks: { color: '#8b949e' }, grid: { color: 'rgba(48,54,61,0.5)' } },
+                y: { ticks: { color: '#e6edf3', font: { size: 11 } }, grid: { display: false } },
+            },
+        },
+    });
+}
+
+function renderTeamsTable(data) {
+    const tbody = qs('#teams-body');
+    tbody.innerHTML = data.map(row => {
+        const cls = row.net_error_balance > 0 ? 'positive' : row.net_error_balance < 0 ? 'negative' : '';
+        return `<tr>
+            <td><strong>${row.team}</strong></td>
+            <td class="num">${fmt(row.CC)}</td>
+            <td class="num">${fmt(row.IC_against)}</td>
+            <td class="num">${fmt(row.INC_against)}</td>
+            <td class="num">${fmt(row.IC_favor)}</td>
+            <td class="num">${fmt(row.INC_favor)}</td>
+            <td class="num ${cls}"><strong>${row.net_error_balance > 0 ? '+' : ''}${fmt(row.net_error_balance)}</strong></td>
+        </tr>`;
+    }).join('');
+}
+
+// ---------------------------------------------------------------------------
+// Recent games
+// ---------------------------------------------------------------------------
+
+async function loadRecent() {
+    const data = await fetchJSON('/api/recent-games?limit=30');
+    const tbody = qs('#recent-body');
+    tbody.innerHTML = data.map(row => `<tr>
+        <td>${row.date}</td>
+        <td><strong>${row.away}</strong> @ <strong>${row.home}</strong></td>
+        <td class="num">${row.away_score} - ${row.home_score}</td>
+        <td class="num">${fmt(row.CC)}</td>
+        <td class="num">${fmt(row.IC)}</td>
+        <td class="num">${fmt(row.INC)}</td>
+        <td class="num">${fmt(row.CNC)}</td>
+        <td class="num">${fmt(row.total_calls)}</td>
+    </tr>`).join('');
+}
+
+// ---------------------------------------------------------------------------
+// Top players
+// ---------------------------------------------------------------------------
+
+async function loadPlayers() {
+    const params = filterParams();
+    const data = await fetchJSON('/api/top-players?' + params + '&limit=30');
+    const tbody = qs('#players-body');
+    tbody.innerHTML = data.map(row => `<tr>
+        <td><strong>${row.player}</strong></td>
+        <td>${row.team || '—'}</td>
+        <td class="num">${fmt(row.CC)}</td>
+        <td class="num">${fmt(row.IC)}</td>
+        <td class="num">${fmt(row.INC)}</td>
+        <td class="num negative">${fmt(row.total_errors)}</td>
+        <td class="num">${fmt(row.total_calls)}</td>
+    </tr>`).join('');
+}
+
+// ---------------------------------------------------------------------------
+// Sorting
+// ---------------------------------------------------------------------------
+
+function setupSorting() {
+    qsa('table.data-table thead th').forEach(th => {
+        th.addEventListener('click', () => {
+            const table = th.closest('table');
+            const tableId = table.id;
+            const col = th.dataset.col;
+            if (!col) return;
+
+            const prev = sortState[tableId];
+            const asc = prev && prev.col === col ? !prev.asc : false;
+            sortState[tableId] = { col, asc };
+
+            // Update arrows
+            table.querySelectorAll('th').forEach(h => h.classList.remove('sorted'));
+            th.classList.add('sorted');
+            th.querySelector('.sort-arrow').textContent = asc ? '▲' : '▼';
+
+            // Sort the matching data and re-render
+            if (tableId === 'calls-table') {
+                callsData.sort((a, b) => {
+                    let va = a[col], vb = b[col];
+                    if (typeof va === 'string') return asc ? va.localeCompare(vb) : vb.localeCompare(va);
+                    return asc ? va - vb : vb - va;
+                });
+                renderCallsTable(callsData);
+            }
+        });
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Tabs
+// ---------------------------------------------------------------------------
+
+function setupTabs() {
+    qsa('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            qsa('.tab-btn').forEach(b => b.classList.remove('active'));
+            qsa('.tab-panel').forEach(p => p.classList.remove('active'));
+            btn.classList.add('active');
+            qs('#' + btn.dataset.tab).classList.add('active');
+        });
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Init
+// ---------------------------------------------------------------------------
+
+async function loadAll() {
+    await Promise.all([
+        loadCallTypes(),
+        loadTrends(),
+        loadTeams(),
+        loadRecent(),
+        loadPlayers(),
+    ]);
+}
+
+async function init() {
+    setupTabs();
+    setupSorting();
+    await loadMeta();
+    await loadAll();
+
+    // Re-fetch on filter change
+    qsa('.filters select, .filters input').forEach(el => {
+        el.addEventListener('change', loadAll);
+    });
+}
+
+init();
+</script>
+</body>
+</html>

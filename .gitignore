@@ -3,4 +3,6 @@ __pycache__/
 *.pyc
 .venv/
 .env
+# Local-only working database. The deployed dataset is data/l2m_slim.csv.gz,
+# which is committed on purpose -- don't add it here.
 l2m.db
