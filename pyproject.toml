@@ -1,0 +1,13 @@
+[project]
+name = "l2m-dashboard"
+version = "1.0.0"
+description = "Interactive dashboard for NBA Last Two Minute (L2M) report data."
+requires-python = ">=3.12"
+dependencies = [
+    "flask>=3.0,<4",
+]
+
+[tool.vercel]
+# l2m_app/app.py is not one of Vercel's auto-detected entrypoint paths, so point
+# it at the WSGI app explicitly.
+entrypoint = "l2m_app.app:app"

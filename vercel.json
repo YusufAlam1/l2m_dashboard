@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "l2m_app.app:app": {
+      "excludeFiles": "{data/L2M_stats_nba.csv,data/l2m.db,data/most_occuring_calls.csv,**/__pycache__/**,*.pdf}"
+    }
+  }
+}
